@@ -33,10 +33,30 @@ pnpm run build
 
 This will generate the zip into the `/dist` folder
 
+## Local playback history
+
+Catalog video rows and playback use one stable Jellyfin identity per server,
+account and item, separate from the navigation route and the authenticated
+stream URL. Changing a token, bitrate or audio track does not change that
+identity. If an older Jellyfin response does not include its server ID, the
+plugin uses its existing local server record. Changing that record or profile
+can start a new local history.
+
+This is local Movian history, not Jellyfin server-side scrobbling or a way to
+set an arbitrary start time. Existing resume entries under the old HTTP URL
+keys are not migrated; a previously started title may start from the beginning
+once. See the [canonical URL guide](https://buksa.github.io/movian-docs/guides/canonical_url_developer_guide/)
+and [the original restartpos discussion](https://github.com/Buksa/movian-docs/issues/1).
+
+Offline regression checks: `node --test tests/playback-identity.test.js`.
+After building, repeat with `JELLYFIN_TEST_MODULES=../dist/src` to test the
+transpiled modules. These tests do not replace live MP4/HLS resume tests.
+
 ## Roadmap
 
 - [x] Subtitle support
-- [ ] Resume from where you've left
+- [ ] Verify local Movian resume with stable playback identity on real runtimes
+- [ ] Resume synced with the Jellyfin server / other clients
 - [x] Music playback
 - [ ] Scrobble playback
 - [ ] Additional provider support (Emby)
