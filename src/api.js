@@ -3,6 +3,7 @@ var plugin = JSON.parse(Plugin.manifest);
 var service = require('movian/service');
 const Utils = require('./utils');
 const Auth = require('./auth');
+const identity = require('./playbackIdentity');
 const utils = new Utils();
 
 class Api {
@@ -25,12 +26,32 @@ class Api {
   };
 
   constructor(user = {}) {
-    this.user = user;
     this.auth = new Auth(() => this.host);
+    this.setUser(user);
   }
 
   setUser = function (user) {
-    this.user = user;
+    this.user = user || {};
+    this.historyHost = null;
+    this.historyServer = null;
+    if (!this.user.Id) return;
+
+    this.historyHost = this.host;
+    if (typeof this.user.ServerId === 'string' && this.user.ServerId) {
+      this.historyServer = 'server:' + this.user.ServerId;
+    } else {
+      // Older server responses may omit ServerId. Use the existing local
+      // server record, not the authenticated host URL or token.
+      var localId = this.auth.getOrCreateServer(this.historyHost);
+      if (localId !== null && typeof localId !== 'undefined') {
+        this.historyServer = 'local:' + localId;
+      }
+    }
+  }
+
+  historyKey = function (itemId) {
+    if (!this.historyServer || this.historyHost !== this.host) return null;
+    return identity.canonicalUrl(this.historyServer, this.user.Id, itemId);
   }
 
   get host() {
@@ -388,7 +409,8 @@ class Api {
     if (['Series'].indexOf(item.Type) < 0) {
       let totalTicks = item.RunTimeTicks ?? 0;
       if (totalTicks > 0) {
-        mediaItem.duration = utils.getTotalDuration(utils.ticksToDate(totalTicks));
+        // Jellyfin RunTimeTicks is a duration (100 ns units), not a date.
+        mediaItem.duration = totalTicks / 10000000;
       }
     }
 
@@ -478,15 +500,15 @@ class Api {
       });
     }
 
-    let item = 'directory';
+    let itemType = 'directory';
     if (['movie', 'episode', 'channel'].indexOf(type) > -1) {
-      item = 'video';
+      itemType = 'video';
     }
     if (['audio'].indexOf(type) > -1) {
-      item = 'audio';
+      itemType = 'audio';
     }
 
-    return { path, type: item };
+    return { path, type: itemType };
   }
 }
 

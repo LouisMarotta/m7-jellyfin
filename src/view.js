@@ -3,6 +3,7 @@ var service = require('movian/service');
 var popup = require('movian/popup');
 const Utils = require('./utils');
 const Api = require('./api');
+const identity = require('./playbackIdentity');
 
 var utils = new Utils();
 
@@ -198,7 +199,7 @@ class View {
     items.forEach((item) => {
       let mediaItem = this.api.parseItem(item);
       let { path, type } = this.getMediaPath(item);
-      let pageItem = page.appendItem(path, type, mediaItem);
+      let pageItem = this.appendMediaItem(page, path, type, mediaItem, item.Id);
       if (item.Id && mediaItem) {
         this.cache.set(`item:${item.Id}`, mediaItem);
       }
@@ -231,7 +232,7 @@ class View {
         items.forEach((item) => {
           let mediaItem = this.api.parseItem(item);
           let { path, type } = this.getMediaPath(item);
-          page.appendItem(path, type, mediaItem);
+          this.appendMediaItem(page, path, type, mediaItem, item.Id);
         });
 
         offset += items.length;
@@ -278,7 +279,7 @@ class View {
             items.forEach((item) => {
               let mediaItem = this.api.parseItem(item);
               let { path, type } = this.getMediaPath(item);
-              page.appendItem(path, type, mediaItem);
+              this.appendMediaItem(page, path, type, mediaItem, item.Id);
             });
           }
         });
@@ -318,7 +319,7 @@ class View {
         items.forEach((item) => {
           let mediaItem = this.api.parseItem(item);
           let { path, type } = this.getMediaPath(item);
-          let pageItem = page.appendItem(path, type, mediaItem);
+          let pageItem = this.appendMediaItem(page, path, type, mediaItem, item.Id);
 
           if (item.Id && mediaItem) {
             this.cache.set(`item:${item.Id}`, mediaItem);
@@ -372,7 +373,7 @@ class View {
       }
 
       let { path, type } = this.getMediaPath(season, { 'series': series, 'season': season.Id });
-      page.appendItem(path, type, mediaItem);
+      this.appendMediaItem(page, path, type, mediaItem, season.Id);
     });
 
     page.loading = false;
@@ -397,7 +398,7 @@ class View {
     episodes.forEach((episode) => {
       var mediaItem = this.api.parseItem(episode);
       var { path, type } = this.getMediaPath(episode);
-      let pageItem = page.appendItem(path, type, mediaItem)
+      let pageItem = this.appendMediaItem(page, path, type, mediaItem, episode.Id)
     });
 
     page.loading = false;
@@ -420,7 +421,7 @@ class View {
     songs.forEach((song) => {
       var mediaItem = this.api.parseItem(song);
       var { path, type } = this.getMediaPath(song, { 'album': album });
-      let pageItem = page.appendItem(path, type, mediaItem)
+      let pageItem = this.appendMediaItem(page, path, type, mediaItem, song.Id)
     });
 
     page.loading = false;
@@ -453,6 +454,12 @@ class View {
   }
 
   showVideo = (page, id, atrack) => {
+    var canonicalUrl = this.api.historyKey(id);
+    if (!canonicalUrl) {
+      page.loading = false;
+      return page.error('Jellyfin playback identity is unavailable. Open Jellyfin home and sign in again.');
+    }
+
     page.type = 'video';
     this.setPageHeader(page, this.trans.l('plugin.loading'));
     var media = this.api.getItemData(id);
@@ -538,7 +545,7 @@ class View {
     var videoParams = {
       title: media.Name,
       icon: this.api.getMediaLogo(id),
-      canonicalUrl: url,
+      canonicalUrl: canonicalUrl,
       sources: [{
         url: url,
         // mimetype: 'mkv'
@@ -671,6 +678,11 @@ class View {
     page.options.createMultiOpt('sort_order', this.trans.l('page.sort_order'), sortOrderOpts, (value) => {
       optionChanged(value, 'sort_order');
     });
+  }
+
+  appendMediaItem(page, path, type, metadata, id) {
+    const key = type === 'video' ? this.api.historyKey(id) : null;
+    return identity.appendItem(page, path, type, metadata, key);
   }
 
   getMediaPath(item, context = {}) {
